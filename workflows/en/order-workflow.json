@@ -1,0 +1,445 @@
+{
+  "name": "Orders: Form → Sheet → Email → Telegram",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 🧁 Automated orders\nThe customer fills out the **form** → the order is **validated** and **saved to the sheet** → the customer gets a **confirmation email** → the owner gets a **Telegram alert**.\n\n**If something fails:** the order is already saved, steps retry automatically and an alert arrives on Telegram.",
+        "height": 300,
+        "width": 1440,
+        "color": 7
+      },
+      "id": "93e27682-6782-4bc1-ab8d-1022c46d5735",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -600
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1 · Receive & validate\nPublic form. Data is validated and the total is calculated.",
+        "height": 560,
+        "width": 460,
+        "color": 5
+      },
+      "id": "8e03d115-1246-4a8f-aa49-1acd6a953b25",
+      "name": "Step 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2 · Save\nSaved first: an order is never lost.",
+        "height": 560,
+        "width": 240,
+        "color": 4
+      },
+      "id": "b722cfbb-b939-4955-ae12-e20d107e47fd",
+      "name": "Step 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        440,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3 · Notify\nEmail to the customer and alert to the owner. If the email fails, the owner still finds out.",
+        "height": 560,
+        "width": 620,
+        "color": 6
+      },
+      "id": "6407784a-bc15-435d-a4a1-cec59b3aa445",
+      "name": "Step 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        740,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "formTitle": "Place your order",
+        "formDescription": "Fill out the form and we'll email you a confirmation. We'll text you to arrange delivery.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Full name",
+              "placeholder": "Jane Smith",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Email",
+              "fieldType": "email",
+              "placeholder": "jane@example.com",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Phone",
+              "placeholder": "+1 555 123 4567",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Product",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Chocolate cake (2 lb)"
+                  },
+                  {
+                    "option": "Dozen cookies"
+                  },
+                  {
+                    "option": "Brunch box for 2"
+                  },
+                  {
+                    "option": "Berry cheesecake"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Quantity",
+              "fieldType": "number",
+              "placeholder": "1",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Notes",
+              "fieldType": "textarea",
+              "placeholder": "Cake message, delivery time, allergies…"
+            }
+          ]
+        },
+        "options": {
+          "buttonLabel": "Send order",
+          "appendAttribution": false,
+          "ignoreBots": true,
+          "respondWithOptions": {
+            "values": {
+              "respondWith": "text",
+              "formSubmittedText": "Done! We got your order. Check your inbox for the confirmation."
+            }
+          }
+        }
+      },
+      "id": "4534454d-c03d-4c39-a705-f845e0ff3510",
+      "name": "Order form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "a1ac5fb6-d2d3-4add-a1a3-77bad6a97ebf"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ─────────────────────────────────────────────────────────────\n// Price list (USD). Names must match the form dropdown\n// options EXACTLY.\n// ─────────────────────────────────────────────────────────────\nconst PRICES = {\n  \"Chocolate cake (2 lb)\": 35,\n  \"Dozen cookies\": 18,\n  \"Brunch box for 2\": 45,\n  \"Berry cheesecake\": 40\n};\n\nconst f = $input.first().json;\n\n// 1) Validate the product against the price list\nconst product = f['Product'];\nconst unitPrice = PRICES[product];\nif (unitPrice === undefined) {\n  throw new Error('Unknown product: \"' + product + '\". Check that it matches the price list.');\n}\n\n// 2) Validate quantity (the form's number field accepts negatives and decimals)\nconst quantity = Number(f['Quantity']);\nif (!Number.isInteger(quantity) || quantity < 1 || quantity > 50) {\n  throw new Error('Invalid quantity: \"' + f['Quantity'] + '\". It must be a whole number between 1 and 50.');\n}\n\n// 3) Clean up what the customer typed\nconst text = (v) => String(v ?? '').trim();\nconst name = text(f['Full name']);\nconst email = text(f['Email']).toLowerCase();\nconst phone = text(f['Phone']);\nconst notes = text(f['Notes']);\n\n// 4) Generate the order ID and the date in the business time zone\nconst now = DateTime.now().setZone('America/New_York');\nconst suffix = Math.random().toString(36).slice(2, 5).toUpperCase();\nconst id = 'ORD-' + now.toFormat('yyMMdd-HHmmss') + '-' + suffix;\n\n// 5) Calculate totals and format them as dollars\nconst total = unitPrice * quantity;\nconst usd = (n) => new Intl.NumberFormat('en-US', {\n  style: 'currency', currency: 'USD',\n}).format(n);\n\n// 6) Escape what the customer typed before putting it in an HTML email,\n//    so nobody can inject HTML/links into an email sent by the business\nconst escapeHtml = (s) => String(s)\n  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')\n  .replace(/\"/g, '&quot;').replace(/'/g, '&#39;');\n\nreturn [{\n  json: {\n    id,\n    date: now.toFormat('MM/dd/yyyy h:mm a'),\n    name,\n    email,\n    phone,\n    product,\n    quantity,\n    unitPrice,\n    total,\n    unitPriceText: usd(unitPrice),\n    totalText: usd(total),\n    notes,\n    status: 'New',\n    html: {\n      name: escapeHtml(name),\n      notes: notes ? escapeHtml(notes) : '—',\n    },\n  },\n}];\n"
+      },
+      "id": "e08139ca-5f0e-4401-adb4-e7a2ba424079",
+      "name": "Prepare order",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Orders",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Order ID": "={{ $json.id }}",
+            "Date": "={{ $json.date }}",
+            "Name": "={{ $json.name }}",
+            "Email": "={{ $json.email }}",
+            "Phone": "={{ $json.phone }}",
+            "Product": "={{ $json.product }}",
+            "Quantity": "={{ $json.quantity }}",
+            "Unit price": "={{ $json.unitPrice }}",
+            "Total": "={{ $json.total }}",
+            "Notes": "={{ $json.notes }}",
+            "Status": "={{ $json.status }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Order ID",
+              "displayName": "Order ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Date",
+              "displayName": "Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Phone",
+              "displayName": "Phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Product",
+              "displayName": "Product",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Quantity",
+              "displayName": "Quantity",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Unit price",
+              "displayName": "Unit price",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Total",
+              "displayName": "Total",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Notes",
+              "displayName": "Notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "1489d456-12f6-4c47-ad82-d9d641ecdffc",
+      "name": "Save to sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        560,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Prepare order').item.json.email }}",
+        "subject": "=We got your order {{ $('Prepare order').item.json.id }}",
+        "emailType": "html",
+        "message": "=<div style=\"font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#222;line-height:1.5\">\n  <h2 style=\"color:#7a4b2a;margin-bottom:4px\">Thanks for your order, {{ $('Prepare order').item.json.html.name }}!</h2>\n  <p style=\"margin-top:0\">We got it and we're already preparing it. We'll text you to arrange delivery.</p>\n  <table style=\"width:100%;border-collapse:collapse;margin:20px 0;font-size:15px\">\n    <tr><td style=\"padding:8px 0;color:#666;border-bottom:1px solid #eee\">Order #</td><td style=\"padding:8px 0;text-align:right;border-bottom:1px solid #eee\"><b>{{ $('Prepare order').item.json.id }}</b></td></tr>\n    <tr><td style=\"padding:8px 0;color:#666;border-bottom:1px solid #eee\">Product</td><td style=\"padding:8px 0;text-align:right;border-bottom:1px solid #eee\">{{ $('Prepare order').item.json.quantity }} × {{ $('Prepare order').item.json.product }}</td></tr>\n    <tr><td style=\"padding:8px 0;color:#666;border-bottom:1px solid #eee\">Unit price</td><td style=\"padding:8px 0;text-align:right;border-bottom:1px solid #eee\">{{ $('Prepare order').item.json.unitPriceText }}</td></tr>\n    <tr><td style=\"padding:8px 0\"><b>Total</b></td><td style=\"padding:8px 0;text-align:right;font-size:18px\"><b>{{ $('Prepare order').item.json.totalText }}</b></td></tr>\n  </table>\n  <p style=\"color:#666;font-size:14px\"><b>Your notes:</b> {{ $('Prepare order').item.json.html.notes }}</p>\n  <p style=\"color:#999;font-size:12px;margin-top:32px\">Ordered on {{ $('Prepare order').item.json.date }}. If something's not right, just reply to this email.</p>\n</div>",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "Demo Bakery"
+        }
+      },
+      "id": "48c8b920-8f92-4484-a861-cc88ebdce1cd",
+      "name": "Confirmation email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        880,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "chatId": "PEGÁ_ACÁ_TU_CHAT_ID",
+        "text": "=🛒 New order {{ $('Prepare order').item.json.id }}\n\n📦 {{ $('Prepare order').item.json.quantity }} × {{ $('Prepare order').item.json.product }}\n💰 Total: {{ $('Prepare order').item.json.totalText }}\n\n👤 {{ $('Prepare order').item.json.name }}\n📞 {{ $('Prepare order').item.json.phone }}\n✉️ {{ $('Prepare order').item.json.email }}\n📝 {{ $('Prepare order').item.json.notes || '—' }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "b3d0da00-a9cb-4dd8-a199-be7a7a3cedec",
+      "name": "Notify owner",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1140,
+        -120
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "chatId": "PEGÁ_ACÁ_TU_CHAT_ID",
+        "text": "=⚠️ 🛒 New order {{ $('Prepare order').item.json.id }} — saved to the sheet, but the confirmation email could NOT be sent. Please contact the customer directly.\n\nReason: {{ ($json.error && ($json.error.message || $json.error)) || 'no details' }}\n\n📦 {{ $('Prepare order').item.json.quantity }} × {{ $('Prepare order').item.json.product }}\n💰 Total: {{ $('Prepare order').item.json.totalText }}\n\n👤 {{ $('Prepare order').item.json.name }}\n📞 {{ $('Prepare order').item.json.phone }}\n✉️ {{ $('Prepare order').item.json.email }}\n📝 {{ $('Prepare order').item.json.notes || '—' }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "c14e6d39-16de-4a9f-ad75-39d960f9245f",
+      "name": "Notify: email failed",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1140,
+        120
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "connections": {
+    "Order form": {
+      "main": [
+        [
+          {
+            "node": "Prepare order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare order": {
+      "main": [
+        [
+          {
+            "node": "Save to sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save to sheet": {
+      "main": [
+        [
+          {
+            "node": "Confirmation email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirmation email": {
+      "main": [
+        [
+          {
+            "node": "Notify owner",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Notify: email failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/New_York",
+    "saveManualExecutions": true
+  },
+  "meta": {
+    "errorWorkflowName": "Error alerts (Telegram)"
+  },
+  "pinData": {}
+}

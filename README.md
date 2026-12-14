@@ -69,7 +69,7 @@ Y se puede conectar con WhatsApp, Mercado Pago, Google Calendar, el CRM del nego
 
 ## Probarlo o instalarlo
 
-Los workflows están en [`workflows/`](workflows/). Se pueden importar en cualquier n8n, en la nube o instalado en un servidor propio.
+Los workflows están en [`workflows/es/`](workflows/es/) (español) y [`workflows/en/`](workflows/en/) (inglés). Se pueden importar en cualquier n8n, en la nube o instalado en un servidor propio.
 Paso a paso: **[docs/instalacion.md](docs/instalacion.md)**.
 
 ---

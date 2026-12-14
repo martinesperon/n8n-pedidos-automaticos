@@ -2,8 +2,24 @@
   "name": "Alertas de error (Telegram)",
   "nodes": [
     {
+      "parameters": {
+        "content": "## 🚨 Alertas de error\nSe dispara cuando falla cualquier workflow que lo tenga configurado como *Error workflow* y avisa por Telegram.",
+        "height": 240,
+        "width": 560,
+        "color": 3
+      },
+      "id": "94cb629b-bff6-48f2-ac01-5298c99f14c4",
+      "name": "Nota",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -300
+      ]
+    },
+    {
       "parameters": {},
-      "id": "6b256050-3dda-4c6c-9930-ee5f9787d445",
+      "id": "bfc5baa7-eb77-4770-a803-3a64fe86b6f6",
       "name": "Cuando falla un workflow",
       "type": "n8n-nodes-base.errorTrigger",
       "typeVersion": 1,
@@ -20,14 +36,17 @@
           "appendAttribution": false
         }
       },
-      "id": "e0d465f5-cfb7-4c3b-80f4-1b36060baedc",
+      "id": "26286cde-aa7d-47fa-ab64-ba8d499be8d8",
       "name": "Avisar del error",
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        260,
+        280,
         0
-      ]
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
     }
   ],
   "connections": {
@@ -44,7 +63,8 @@
     }
   },
   "settings": {
-    "executionOrder": "v1"
+    "executionOrder": "v1",
+    "timezone": "America/Argentina/Buenos_Aires"
   },
   "pinData": {}
 }

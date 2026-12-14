@@ -2,14 +2,16 @@
 
 Se puede instalar en **n8n Cloud** o en un **n8n propio con Docker**. En los dos casos se necesita:
 
-- Una planilla de Google Sheets con los encabezados de [`workflows/planilla-pedidos.csv`](../workflows/planilla-pedidos.csv). Se carga con *Archivo → Importar → Subir → Reemplazar hoja actual*.
+- Una planilla de Google Sheets con una pestaña llamada **Pedidos** (versión en español) u **Orders** (versión en inglés), con los encabezados de [`workflows/es/planilla-pedidos.csv`](../workflows/es/planilla-pedidos.csv) o [`workflows/en/orders-sheet.csv`](../workflows/en/orders-sheet.csv) en la fila 1.
+
+Hay dos versiones idénticas del flujo, una en español y otra en inglés (textos, formulario, mails y nombres de nodos). Las dos se generan desde [`scripts/generar-workflows.mjs`](../scripts/generar-workflows.mjs): para cambiar textos o productos, editá ese archivo y corré `node scripts/generar-workflows.mjs`.
 - Un bot de Telegram creado con [@BotFather](https://t.me/BotFather) y su token.
 - El **chat ID** del dueño. Hay que mandarle un mensaje al bot y abrir `https://api.telegram.org/bot<TOKEN>/getUpdates`: el valor es `"chat":{"id":...}`. Si aparece `"result": []`, el bot todavía no recibió ningún mensaje.
 
 ## Opción A: importar en cualquier n8n (Cloud o propio)
 
-1. Crear un workflow vacío → menú **⋯ → Import from File…** → `workflows/workflow-alertas-error.json`. Guardar.
-2. Repetir con `workflows/workflow-pedidos.json`.
+1. Crear un workflow vacío → menú **⋯ → Import from File…** → `workflows/es/workflow-alertas-error.json` (o `workflows/en/error-alerts-workflow.json`). Guardar.
+2. Repetir con `workflows/es/workflow-pedidos.json` (o `workflows/en/order-workflow.json`).
 3. En los nodos de Telegram, reemplazar `PEGÁ_ACÁ_TU_CHAT_ID` por el chat ID.
 4. Asignar credenciales: **Google Sheets OAuth2**, **Gmail OAuth2** y **Telegram API**.
 5. En **Guardar en planilla**, elegir la planilla y la hoja.
@@ -26,12 +28,23 @@ docker compose up -d
 
 1. Abrir `http://localhost:5678` y crear el usuario administrador.
 2. **Settings → n8n API → Create an API key**, y pegarla en `.env` junto con `TELEGRAM_CHAT_ID`.
-3. Subir los workflows. El script completa el chat ID y configura el Error workflow solo:
+3. Subir los workflows. El script completa el chat ID y la planilla (`GOOGLE_SHEET_ID`), configura el Error workflow y reutiliza las credenciales que ya existan en n8n:
    ```bash
-   node scripts/subir.mjs workflows/workflow-alertas-error.json workflows/workflow-pedidos.json
+   node scripts/subir.mjs workflows/es/*.json
    ```
-   Con `--actualizar` reemplaza un workflow existente y conserva las credenciales ya asignadas. Requiere Node.js 20.12 o superior.
-4. Seguir desde el paso 4 de la opción A.
+   Con `--actualizar` reemplaza un workflow existente y conserva las credenciales y la planilla ya elegidas. Requiere Node.js 20.12 o superior.
+4. Seguir desde el paso 4 de la opción A (lo que el script ya haya resuelto, se saltea).
+
+### Pedidos de ejemplo
+
+Para llenar la planilla con pedidos realistas (por ejemplo, antes de una demo):
+
+```bash
+node scripts/pedidos-de-ejemplo.mjs es      # 3 pedidos en español
+node scripts/pedidos-de-ejemplo.mjs en 4    # 4 pedidos en inglés
+```
+
+Activa el workflow si hace falta, manda los pedidos por el formulario y verifica que se hayan procesado. Los mails van a `DEMO_EMAIL` con `+nombre` (ej. `tumail+lucia@gmail.com`), así nunca le llegan a un desconocido.
 
 ### Credenciales de Google en un n8n propio
 
