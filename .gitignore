@@ -1,0 +1,6 @@
+.env
+node_modules/
+backups/
+
+# Notas personales de aprendizaje (no van al portfolio)
+notas/

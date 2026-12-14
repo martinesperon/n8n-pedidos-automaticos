@@ -1,0 +1,395 @@
+{
+  "name": "Pedidos: Formulario → Planilla → Mail → Telegram",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 🧁 Pedidos: Formulario → Planilla → Mail → Telegram\n\n1. El cliente completa el **formulario** público.\n2. **Preparar pedido** valida los datos, calcula el total y genera el N° de pedido.\n3. Se **guarda primero en la planilla**: aunque falle lo demás, el pedido no se pierde.\n4. Se manda el **mail de confirmación** al cliente.\n5. El dueño recibe un **aviso por Telegram**. Si el mail falló, el aviso lo dice para que contacte al cliente a mano.\n\nSi cualquier otro paso falla, el workflow **Alertas de error** avisa por Telegram.",
+        "height": 300,
+        "width": 640,
+        "color": 4
+      },
+      "id": "2215c9ab-6a72-471b-8587-15cccc4b6d55",
+      "name": "Nota",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -360
+      ]
+    },
+    {
+      "parameters": {
+        "formTitle": "Hacé tu pedido",
+        "formDescription": "Completá el formulario y te confirmamos por mail. Coordinamos la entrega por WhatsApp.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Nombre y apellido",
+              "placeholder": "Ana Pérez",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Email",
+              "fieldType": "email",
+              "placeholder": "ana@ejemplo.com",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Teléfono",
+              "placeholder": "+54 9 11 1234-5678",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Producto",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Torta de chocolate (1 kg)"
+                  },
+                  {
+                    "option": "Docena de alfajores de maicena"
+                  },
+                  {
+                    "option": "Box de brunch para 2"
+                  },
+                  {
+                    "option": "Cheesecake de frutos rojos"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Cantidad",
+              "fieldType": "number",
+              "placeholder": "1",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Notas",
+              "fieldType": "textarea",
+              "placeholder": "Dedicatoria, horario de entrega, alergias…"
+            }
+          ]
+        },
+        "options": {
+          "buttonLabel": "Enviar pedido",
+          "appendAttribution": false,
+          "ignoreBots": true,
+          "respondWithOptions": {
+            "values": {
+              "respondWith": "text",
+              "formSubmittedText": "¡Listo! Recibimos tu pedido. Te mandamos la confirmación por mail."
+            }
+          }
+        }
+      },
+      "id": "810b5447-d97d-4e64-9a0a-081e7c2a4033",
+      "name": "Formulario de pedido",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "e050121b-ad44-4fcf-a336-8c40d9c7209b"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ─────────────────────────────────────────────────────────────\n// Lista de precios (ARS). Los nombres tienen que coincidir\n// EXACTAMENTE con las opciones del desplegable del formulario.\n// ─────────────────────────────────────────────────────────────\nconst PRECIOS = {\n  'Torta de chocolate (1 kg)': 18000,\n  'Docena de alfajores de maicena': 9500,\n  'Box de brunch para 2': 24000,\n  'Cheesecake de frutos rojos': 21000,\n};\n\nconst f = $input.first().json;\n\n// 1) Validar producto contra la lista de precios\nconst producto = f['Producto'];\nconst precioUnitario = PRECIOS[producto];\nif (precioUnitario === undefined) {\n  throw new Error('Producto desconocido: \"' + producto + '\". Revisá que coincida con la lista de precios.');\n}\n\n// 2) Validar cantidad (el campo numérico del formulario acepta negativos y decimales)\nconst cantidad = Number(f['Cantidad']);\nif (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > 50) {\n  throw new Error('Cantidad inválida: \"' + f['Cantidad'] + '\". Tiene que ser un número entero entre 1 y 50.');\n}\n\n// 3) Limpiar los datos que escribió el cliente\nconst texto = (v) => String(v ?? '').trim();\nconst nombre = texto(f['Nombre y apellido']);\nconst email = texto(f['Email']).toLowerCase();\nconst telefono = texto(f['Teléfono']);\nconst notas = texto(f['Notas']);\n\n// 4) Generar ID de pedido y fecha en hora argentina\nconst ahora = DateTime.now().setZone('America/Argentina/Buenos_Aires');\nconst sufijo = Math.random().toString(36).slice(2, 5).toUpperCase();\nconst id = 'PED-' + ahora.toFormat('yyMMdd-HHmmss') + '-' + sufijo;\n\n// 5) Calcular totales y formatearlos como pesos\nconst total = precioUnitario * cantidad;\nconst ars = (n) => new Intl.NumberFormat('es-AR', {\n  style: 'currency', currency: 'ARS', maximumFractionDigits: 0,\n}).format(n);\n\n// 6) Escapar lo que escribió el cliente antes de meterlo en un mail HTML,\n//    para que nadie pueda inyectar HTML/links en el mail que manda el negocio\nconst escaparHtml = (s) => String(s)\n  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')\n  .replace(/\"/g, '&quot;').replace(/'/g, '&#39;');\n\nreturn [{\n  json: {\n    id,\n    fecha: ahora.toFormat('dd/MM/yyyy HH:mm'),\n    nombre,\n    email,\n    telefono,\n    producto,\n    cantidad,\n    precioUnitario,\n    total,\n    precioUnitarioTexto: ars(precioUnitario),\n    totalTexto: ars(total),\n    notas,\n    estado: 'Nuevo',\n    html: {\n      nombre: escaparHtml(nombre),\n      notas: notas ? escaparHtml(notas) : '—',\n    },\n  },\n}];\n"
+      },
+      "id": "831c4f4d-9015-4872-905c-dc29c396b461",
+      "name": "Preparar pedido",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": ""
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ID": "={{ $json.id }}",
+            "Fecha": "={{ $json.fecha }}",
+            "Nombre": "={{ $json.nombre }}",
+            "Email": "={{ $json.email }}",
+            "Teléfono": "={{ $json.telefono }}",
+            "Producto": "={{ $json.producto }}",
+            "Cantidad": "={{ $json.cantidad }}",
+            "Precio unitario": "={{ $json.precioUnitario }}",
+            "Total": "={{ $json.total }}",
+            "Notas": "={{ $json.notas }}",
+            "Estado": "={{ $json.estado }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ID",
+              "displayName": "ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Fecha",
+              "displayName": "Fecha",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Nombre",
+              "displayName": "Nombre",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Teléfono",
+              "displayName": "Teléfono",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Producto",
+              "displayName": "Producto",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Cantidad",
+              "displayName": "Cantidad",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Precio unitario",
+              "displayName": "Precio unitario",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Total",
+              "displayName": "Total",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Notas",
+              "displayName": "Notas",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Estado",
+              "displayName": "Estado",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "28ee2256-0b5a-4aca-be67-7c51c58fb3b9",
+      "name": "Guardar en planilla",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        480,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Preparar pedido').item.json.email }}",
+        "subject": "=Recibimos tu pedido {{ $('Preparar pedido').item.json.id }}",
+        "emailType": "html",
+        "message": "=<div style=\"font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#222;line-height:1.5\">\n  <h2 style=\"color:#7a4b2a;margin-bottom:4px\">¡Gracias por tu pedido, {{ $('Preparar pedido').item.json.html.nombre }}!</h2>\n  <p style=\"margin-top:0\">Ya lo recibimos y lo estamos preparando. Te escribimos por WhatsApp para coordinar la entrega.</p>\n  <table style=\"width:100%;border-collapse:collapse;margin:20px 0;font-size:15px\">\n    <tr><td style=\"padding:8px 0;color:#666;border-bottom:1px solid #eee\">N° de pedido</td><td style=\"padding:8px 0;text-align:right;border-bottom:1px solid #eee\"><b>{{ $('Preparar pedido').item.json.id }}</b></td></tr>\n    <tr><td style=\"padding:8px 0;color:#666;border-bottom:1px solid #eee\">Producto</td><td style=\"padding:8px 0;text-align:right;border-bottom:1px solid #eee\">{{ $('Preparar pedido').item.json.cantidad }} × {{ $('Preparar pedido').item.json.producto }}</td></tr>\n    <tr><td style=\"padding:8px 0;color:#666;border-bottom:1px solid #eee\">Precio unitario</td><td style=\"padding:8px 0;text-align:right;border-bottom:1px solid #eee\">{{ $('Preparar pedido').item.json.precioUnitarioTexto }}</td></tr>\n    <tr><td style=\"padding:8px 0\"><b>Total</b></td><td style=\"padding:8px 0;text-align:right;font-size:18px\"><b>{{ $('Preparar pedido').item.json.totalTexto }}</b></td></tr>\n  </table>\n  <p style=\"color:#666;font-size:14px\"><b>Tus notas:</b> {{ $('Preparar pedido').item.json.html.notas }}</p>\n  <p style=\"color:#999;font-size:12px;margin-top:32px\">Pedido realizado el {{ $('Preparar pedido').item.json.fecha }}. Si algo no está bien, respondé este mail.</p>\n</div>",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "Pastelería Demo"
+        }
+      },
+      "id": "4a2ec5d0-afc4-4016-a795-78c557308542",
+      "name": "Mail de confirmación",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        720,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "chatId": "PEGÁ_ACÁ_TU_CHAT_ID",
+        "text": "=🛒 Nuevo pedido {{ $('Preparar pedido').item.json.id }}\n\n📦 {{ $('Preparar pedido').item.json.cantidad }} × {{ $('Preparar pedido').item.json.producto }}\n💰 Total: {{ $('Preparar pedido').item.json.totalTexto }}\n\n👤 {{ $('Preparar pedido').item.json.nombre }}\n📞 {{ $('Preparar pedido').item.json.telefono }}\n✉️ {{ $('Preparar pedido').item.json.email }}\n📝 {{ $('Preparar pedido').item.json.notas || '—' }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "f98e9e49-57a3-402c-8fd6-4efd36184d73",
+      "name": "Avisar al dueño",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        980,
+        -100
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "chatId": "PEGÁ_ACÁ_TU_CHAT_ID",
+        "text": "=⚠️ Nuevo pedido {{ $('Preparar pedido').item.json.id }} — el pedido quedó guardado en la planilla, pero NO se pudo mandar el mail de confirmación. Contactá al cliente a mano.\n\nMotivo: {{ ($json.error && ($json.error.message || $json.error)) || 'sin detalle' }}\n\n📦 {{ $('Preparar pedido').item.json.cantidad }} × {{ $('Preparar pedido').item.json.producto }}\n💰 Total: {{ $('Preparar pedido').item.json.totalTexto }}\n\n👤 {{ $('Preparar pedido').item.json.nombre }}\n📞 {{ $('Preparar pedido').item.json.telefono }}\n✉️ {{ $('Preparar pedido').item.json.email }}\n📝 {{ $('Preparar pedido').item.json.notas || '—' }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "81f39563-2d6a-488d-8167-1df130d3e01c",
+      "name": "Avisar: falló el mail",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        980,
+        120
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "connections": {
+    "Formulario de pedido": {
+      "main": [
+        [
+          {
+            "node": "Preparar pedido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar pedido": {
+      "main": [
+        [
+          {
+            "node": "Guardar en planilla",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar en planilla": {
+      "main": [
+        [
+          {
+            "node": "Mail de confirmación",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mail de confirmación": {
+      "main": [
+        [
+          {
+            "node": "Avisar al dueño",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Avisar: falló el mail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Argentina/Buenos_Aires",
+    "saveManualExecutions": true
+  },
+  "pinData": {}
+}
