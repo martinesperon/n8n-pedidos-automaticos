@@ -5,5 +5,7 @@ backups/
 # Notas personales de aprendizaje (no van al portfolio)
 notas/
 
-# Videos crudos y exportados (pesados)
-video/
+# Videos crudos, exportados y música (pesados): solo se versionan los scripts
+video/*
+!video/editar.mjs
+!video/musica.mjs
