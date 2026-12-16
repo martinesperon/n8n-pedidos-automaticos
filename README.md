@@ -4,7 +4,6 @@
 
 Automatización hecha con **n8n** para negocios que reciben pedidos (pastelerías, viandas, tiendas, emprendimientos) y hoy los anotan a mano desde WhatsApp o Instagram.
 
-<!-- Reemplazá por tu GIF o una captura: docs/capturas/demo.gif -->
 ![Demo del flujo](docs/capturas/demo.gif)
 
 ▶️ **[Ver el video de 1 minuto](PEGÁ_ACÁ_EL_LINK_DEL_VIDEO)**
@@ -81,4 +80,4 @@ Armo automatizaciones a medida: conecto las herramientas que ya usás para que l
 - 💼 **Workana:** PEGÁ_ACÁ_TU_PERFIL
 - 🟢 **Fiverr:** PEGÁ_ACÁ_TU_PERFIL
 - 🔗 **LinkedIn:** PEGÁ_ACÁ_TU_PERFIL
-- ✉️ **Mail:** PEGÁ_ACÁ_TU_MAIL
+- ✉️ **Mail:** [martin.esperon133@gmail.com](mailto:martin.esperon133@gmail.com)
