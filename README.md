@@ -6,8 +6,6 @@ Automatización hecha con **n8n** para negocios que reciben pedidos (pastelería
 
 ![Demo del flujo](docs/capturas/demo.gif)
 
-▶️ **[Ver el video de 1 minuto](PEGÁ_ACÁ_EL_LINK_DEL_VIDEO)**
-
 ---
 
 ## El problema
@@ -77,7 +75,9 @@ Paso a paso: **[docs/instalacion.md](docs/instalacion.md)**.
 
 Armo automatizaciones a medida: conecto las herramientas que ya usás para que las tareas repetitivas se hagan solas.
 
-- 💼 **Workana:** PEGÁ_ACÁ_TU_PERFIL
-- 🟢 **Fiverr:** PEGÁ_ACÁ_TU_PERFIL
-- 🔗 **LinkedIn:** PEGÁ_ACÁ_TU_PERFIL
+- 💼 **Workana:** [workana.com/freelancer/martin-esperon](https://www.workana.com/freelancer/009aa7d8aa1149875d57fd5fcace7550)
+- 🟢 **Fiverr:** [fiverr.com/martinesperon](https://www.fiverr.com/martinesperon)
+- ✨ **Contra:** [contra.com/martin_esperon](https://contra.com/martin_esperon_9c2u0b93)
+- 🇪🇸 **Malt:** [malt.com/profile/martinesperon](https://www.malt.com/profile/martinesperon)
+- 🔗 **LinkedIn:** [linkedin.com/in/martín-esperon](https://www.linkedin.com/in/mart%C3%ADn-esperon-302377259/)
 - ✉️ **Mail:** [martin.esperon133@gmail.com](mailto:martin.esperon133@gmail.com)
