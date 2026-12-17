@@ -6,6 +6,8 @@ Automatización hecha con **n8n** para negocios que reciben pedidos (pastelería
 
 ![Demo del flujo](docs/capturas/demo.gif)
 
+▶️ **[Ver el video de 40 segundos](https://youtu.be/dA-HXQZTjgY)** · [English version](https://youtu.be/whqcJF6_IV8)
+
 ---
 
 ## El problema
